@@ -1,0 +1,182 @@
+# INDELIX — full offline demo stack. Trust domains:
+#   victim (attacker gets root here) | gateway (network witness) | vault+collector (off-host)
+#   chain (multi-org ledger; demo: one Anvil node) | watchtower (independent) | api+dashboard (SOC)
+name: indelix
+
+x-py: &py
+  build: { context: ., dockerfile: docker/python.Dockerfile }
+  image: indelix/python:1.0
+  restart: unless-stopped
+  environment: &pyenv
+    DEPLOYMENT_FILE: /shared/deployment.json
+    DEMO_MODE: "1"
+    AUDITOR_TOKEN: indelix-demo-auditor-token
+    TZ: Asia/Kolkata
+
+services:
+  chain:
+    image: ghcr.io/foundry-rs/foundry:stable
+    # The ledger is saved to the chain-data volume every 2 s and on shutdown, and reloaded on start —
+    # so blocks, anchors and events survive a Docker / laptop restart. `indelix.ps1 reset` wipes it.
+    command: ["anvil --host 0.0.0.0 --chain-id 31337 --gas-limit 300000000 --silent --state /data/ledger.json --state-interval 2"]
+    user: root
+    volumes: [chain-data:/data]
+    ports: ["8545:8545"]
+    restart: unless-stopped
+    stop_grace_period: 10s
+
+  deployer:
+    <<: *py
+    command: ["python", "-m", "deployer.main"]
+    environment:
+      <<: *pyenv
+      RPC_URL: http://chain:8545
+      PUBLIC_RPC: http://localhost:8545
+    volumes: [shared:/shared, auditor:/auditor]
+    depends_on: [chain]
+
+  vault:
+    <<: *py
+    hostname: vault
+    command: ["/usr/bin/supervisord", "-n", "-c", "/etc/supervisor/supervisord.conf"]
+    environment:
+      <<: *pyenv
+      COLLECTOR_AUTOSTART: "true"
+      NODE_NAME: collector-01
+      ACCOUNT_INDEX: "3"
+      SOURCES: ""
+      CMD_SOURCE: /collector/cmd.log
+      WATCH_DIRS: ""
+      VAULT_URL: http://127.0.0.1:8100
+      REGISTRAR_URL: http://deployer:7000
+      RETENTION_DAYS: "180"
+    volumes: [shared:/shared, vault-data:/vault/data, collector-store:/var/lib/indelix, collector-log:/collector]
+    networks:
+      default:
+        aliases: [collector]   # README §7.2: rsyslog in the victim forwards to collector:5140
+    ports: ["8100:8100"]
+    depends_on: [deployer]
+
+  victim:
+    build: { context: ., dockerfile: demo/victim/Dockerfile }
+    image: indelix/victim:1.0
+    hostname: victim-01
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    environment:
+      <<: *pyenv
+      NODE_NAME: victim-01
+      ACCOUNT_INDEX: "1"
+      SOURCES: app:/var/log/app/app.log,auth:/var/log/auth.log
+      WATCH_DIRS: /var/log,/var/log/app,/var/lib/indelix,/etc,/root
+      VAULT_URL: http://vault:8100
+      REGISTRAR_URL: http://deployer:7000
+    volumes: [shared:/shared:ro, victim-store:/var/lib/indelix, victim-logs:/var/log]
+    depends_on: [deployer, vault]
+
+  gateway:
+    build: { context: ., dockerfile: demo/gateway/Dockerfile }
+    image: indelix/gateway:1.0
+    hostname: gateway-01
+    restart: unless-stopped
+    environment:
+      <<: *pyenv
+      NODE_NAME: gateway-01
+      ACCOUNT_INDEX: "2"
+      SOURCES: gateway:/var/log/nginx/access.log
+      WATCH_DIRS: /var/log/nginx,/var/lib/indelix
+      VAULT_URL: http://vault:8100
+      REGISTRAR_URL: http://deployer:7000
+    volumes: [shared:/shared:ro, gateway-store:/var/lib/indelix, gateway-logs:/var/log/nginx]
+    ports: ["8180:80"]
+    depends_on: [deployer, vault, victim]
+
+  watchtower:
+    <<: *py
+    hostname: watchtower
+    command: ["python", "-m", "watchtower.main"]
+    environment:
+      <<: *pyenv
+      VAULT_URL: http://vault:8100
+    volumes: [shared:/shared:ro, auditor:/auditor:ro]
+    depends_on: [deployer, vault]
+
+  api:
+    <<: *py
+    hostname: api
+    command: ["python", "-m", "api.main"]
+    environment:
+      <<: *pyenv
+      VAULT_URL: http://vault:8100
+    volumes:
+      - shared:/shared:ro
+      - auditor:/auditor:ro
+      - victim-store:/stores/victim:ro
+      - gateway-store:/stores/gateway:ro
+      - collector-store:/stores/collector:ro
+      - victim-logs:/stores/victim-logs:ro
+      - bundles:/bundles
+      - ./verifier/dist:/opt/indelix/verifier:ro
+      - ./docs/evidence:/opt/indelix/docs/evidence:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports: ["7701:8000"]
+    depends_on: [deployer, vault, watchtower]
+
+  dashboard:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ./dashboard/dist:/usr/share/nginx/html:ro
+      - ./verifier/dist:/usr/share/nginx/verifier:ro
+      - ./docker/dashboard-nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports: ["7700:80"]
+    depends_on: [api]
+
+  verifier:
+    # README §13: the court verifier — one static HTML file; needs nothing but the ledger RPC.
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes: ["./verifier/dist:/usr/share/nginx/html:ro"]
+    ports: ["7702:80"]
+
+  traffic:
+    <<: *py
+    command: ["python", "-m", "demo.traffic"]
+    environment:
+      <<: *pyenv
+      GATEWAY_URL: http://gateway
+      TRAFFIC_RPS: "3"
+    depends_on: [gateway]
+
+  tools:
+    <<: *py
+    profiles: ["tools"]
+    restart: "no"
+    command: ["python", "-m", "scripts.phase2_check"]
+    volumes:
+      - shared:/shared:ro
+      - auditor:/auditor:ro
+      - victim-store:/stores/victim:ro
+      - gateway-store:/stores/gateway:ro
+      - collector-store:/stores/collector:ro
+      - victim-logs:/stores/victim-logs:ro
+      - ./indelix_core:/opt/indelix/indelix_core:ro
+      - ./scripts:/opt/indelix/scripts:ro
+      - ./tests:/opt/indelix/tests:ro
+      - ./bench:/opt/indelix/bench
+      - ./baseline:/opt/indelix/baseline:ro
+      - ./docs:/opt/indelix/docs
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  chain-data:
+  shared:
+  auditor:
+  vault-data:
+  collector-store:
+  collector-log:
+  victim-store:
+  victim-logs:
+  gateway-store:
+  gateway-logs:
+  bundles:

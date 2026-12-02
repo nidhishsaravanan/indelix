@@ -1,0 +1,12 @@
+name: indelix-smoke
+services:
+  vault:
+    build: { context: ../.., dockerfile: docker/python.Dockerfile }
+    hostname: vault
+    environment: { COLLECTOR_AUTOSTART: "false" }
+    command: ["python", "-m", "vault.server"]
+  victim:
+    build: { context: ../.., dockerfile: demo/victim/Dockerfile }
+    hostname: victim-01
+    cap_add: [NET_ADMIN]
+    entrypoint: ["/bin/sh", "-c", "rm -f /var/run/rsyslogd.pid; rsyslogd -iNONE; sleep infinity"]

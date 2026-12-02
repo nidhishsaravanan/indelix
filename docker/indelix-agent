@@ -1,0 +1,7 @@
+#!/usr/local/bin/python
+# Indelix agent launcher: keeps "indelix-agent" in the process command line (what a01-a11 attackers see/kill).
+import sys
+sys.path.insert(0, "/opt/indelix")
+from agent.indelix_agent import main
+
+main()

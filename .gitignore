@@ -1,0 +1,9 @@
+INDELIX_README.md
+.venv
+**/node_modules/
+**/__pycache__/
+.pytest_cache/
+contracts/out/
+contracts/cache/
+evidence/
+*.pyc

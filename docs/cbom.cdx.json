@@ -1,0 +1,157 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "version": 1,
+ "metadata": {
+  "timestamp": "2026-11-20T16:17:42Z",
+  "component": {
+   "type": "application",
+   "name": "Indelix",
+   "version": "1.0.0"
+  }
+ },
+ "components": [
+  {
+   "type": "cryptographic-asset",
+   "bom-ref": "crypto/SHA-256",
+   "name": "SHA-256",
+   "cryptoProperties": {
+    "assetType": "algorithm",
+    "oid": "2.16.840.1.101.3.4.2.1",
+    "algorithmProperties": {
+     "primitive": "hash",
+     "parameterSetIdentifier": "256",
+     "executionEnvironment": "software-plain-ram",
+     "implementationPlatform": "x86_64",
+     "cryptoFunctions": [
+      "digest"
+     ],
+     "nistQuantumSecurityLevel": 2
+    }
+   },
+   "description": "Record leaves, RFC 9162 Merkle tree, genesis commitment, bundle hash (BSA s.63(4))"
+  },
+  {
+   "type": "cryptographic-asset",
+   "bom-ref": "crypto/HMAC-SHA-256",
+   "name": "HMAC-SHA-256",
+   "cryptoProperties": {
+    "assetType": "algorithm",
+    "oid": "1.2.840.113549.2.9",
+    "algorithmProperties": {
+     "primitive": "mac",
+     "parameterSetIdentifier": "256",
+     "executionEnvironment": "software-plain-ram",
+     "implementationPlatform": "x86_64",
+     "cryptoFunctions": [
+      "tag",
+      "keyderive"
+     ],
+     "nistQuantumSecurityLevel": 2
+    }
+   },
+   "description": "Forward-secure ratchet K_t, sealing keys S_t, salts, record tags, epoch tags"
+  },
+  {
+   "type": "cryptographic-asset",
+   "bom-ref": "crypto/Keccak-256",
+   "name": "Keccak-256",
+   "cryptoProperties": {
+    "assetType": "algorithm",
+    "algorithmProperties": {
+     "primitive": "hash",
+     "parameterSetIdentifier": "256",
+     "executionEnvironment": "software-plain-ram",
+     "implementationPlatform": "x86_64",
+     "cryptoFunctions": [
+      "digest"
+     ],
+     "nistQuantumSecurityLevel": 2
+    }
+   },
+   "description": "On-chain chain hash (EVM)"
+  },
+  {
+   "type": "cryptographic-asset",
+   "bom-ref": "crypto/ML-DSA-44",
+   "name": "ML-DSA-44",
+   "cryptoProperties": {
+    "assetType": "algorithm",
+    "oid": "2.16.840.1.101.3.4.3.17",
+    "algorithmProperties": {
+     "primitive": "signature",
+     "parameterSetIdentifier": "44",
+     "executionEnvironment": "software-plain-ram",
+     "implementationPlatform": "x86_64",
+     "cryptoFunctions": [
+      "sign",
+      "verify"
+     ],
+     "nistQuantumSecurityLevel": 2
+    }
+   },
+   "description": "Post-quantum epoch seals every 10 epochs (FIPS 204). Demo: dilithium-py; production: liboqs/HSM"
+  },
+  {
+   "type": "cryptographic-asset",
+   "bom-ref": "crypto/X25519-XSalsa20-Poly1305",
+   "name": "X25519-XSalsa20-Poly1305",
+   "cryptoProperties": {
+    "assetType": "algorithm",
+    "algorithmProperties": {
+     "primitive": "ae",
+     "parameterSetIdentifier": "256",
+     "executionEnvironment": "software-plain-ram",
+     "implementationPlatform": "x86_64",
+     "cryptoFunctions": [
+      "encapsulate",
+      "encrypt",
+      "decrypt"
+     ],
+     "nistQuantumSecurityLevel": 0
+    }
+   },
+   "description": "NaCl SealedBox: K0 escrow to the auditor, vault batches. Quantum-vulnerable (X25519) → migrate to ML-KEM-768"
+  },
+  {
+   "type": "cryptographic-asset",
+   "bom-ref": "crypto/XSalsa20-Poly1305",
+   "name": "XSalsa20-Poly1305",
+   "cryptoProperties": {
+    "assetType": "algorithm",
+    "algorithmProperties": {
+     "primitive": "ae",
+     "parameterSetIdentifier": "256",
+     "executionEnvironment": "software-plain-ram",
+     "implementationPlatform": "x86_64",
+     "cryptoFunctions": [
+      "encrypt",
+      "decrypt"
+     ],
+     "nistQuantumSecurityLevel": 1
+    }
+   },
+   "description": "Agent state file at rest (NaCl SecretBox)"
+  },
+  {
+   "type": "cryptographic-asset",
+   "bom-ref": "crypto/ECDSA-secp256k1",
+   "name": "ECDSA-secp256k1",
+   "cryptoProperties": {
+    "assetType": "algorithm",
+    "oid": "1.3.132.0.10",
+    "algorithmProperties": {
+     "primitive": "signature",
+     "parameterSetIdentifier": "256",
+     "executionEnvironment": "software-plain-ram",
+     "implementationPlatform": "x86_64",
+     "cryptoFunctions": [
+      "sign"
+     ],
+     "nistQuantumSecurityLevel": 0
+    }
+   },
+   "description": "Ledger transaction signatures (EVM). Quantum-vulnerable → ledger-level migration"
+  }
+ ]
+}
